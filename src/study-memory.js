@@ -220,10 +220,10 @@ globalThis.StudyMemory=(()=>{
     return table;
   }
   function timing(value,weeks='') {
-    const match=value.match(/(?:·\s*)?第\s*([\d–-]+)\s*周\s*$/);
-    const text=value.replace(/(?:·\s*)?第\s*[\d–-]+\s*周\s*$/,'')
+    const match=value.match(/(?:·\s*)?第\s*(\d{1,2}(?:\s*[-–—~至]\s*\d{1,2})?)\s*周\s*$/);
+    const text=value.replace(/(?:·\s*)?第\s*\d{1,2}(?:\s*[-–—~至]\s*\d{1,2})?\s*周\s*$/,'')
       .replace(/\d{1,2}:\d\d\s*[–-]\s*\d{1,2}:\d\d/g,'').trim();
-    return {...(text?T.readSlots(text):{slots:[],parity:[]}),weeks:weeks||match?.[1]||''};
+    return {...(text?T.readSlots(text):{slots:[],parity:[]}),weeks:weeks||match?.[1]?.replace(/\s*[—~]\s*/g,'-')||''};
   }
   function csvRecord(raw,track) {
     const [head,...lines]=delimited(raw);

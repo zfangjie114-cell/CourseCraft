@@ -44,6 +44,11 @@ test('学分精度、校规边界、范围不合法',()=>{
   for (const n of [14,25]) assert.doesNotThrow(()=>run(exact(n)));
   assert.throws(()=>run({target:26}),/目标/);
   assert.throws(()=>run({min:22,max:18}),/下限/);
+  const lower={plan:'本学期学分：14-18\n本学期必修课程：C1',completed:[],
+    courses:[{id:'C1',name:'测试课',category:'通识',credits:16,sections:[{id:'1',slots:[[1,1,2]]}]}]};
+  const lowRes=solve(lower,CoursePolicy);
+  assert.equal(lowRes.plans.length,1);
+  assert.equal(lowRes.plans[0].credits,16);
 });
 test('精确学分不足时不放宽限制，含小数学分也可解',()=>{
   assert.equal(run(exact(19.5)).plans.length,0);
@@ -89,6 +94,15 @@ test('已修、未满足先修、体育课上限和个人排除',()=>{
     assert.ok(p.items.some(i=>i.course.id==='PE102'));
     assert.ok(!p.items.some(i=>i.course.id==='PE101'));
   }
+  const en={plan:'本学期必修课程：E1',completed:[],courses:[
+    {id:'E1',name:'英语零学分',category:'大学英语',credits:0,sections:[{id:'1',slots:[[1,1,2]]}]},
+    {id:'E2',name:'英语二学分',category:'大学英语',credits:2,sections:[{id:'1',slots:[[2,1,2]]}]},
+    {id:'C1',name:'主课',category:'通识',credits:14,sections:[{id:'1',slots:[[3,1,2]]}]}]};
+  const enRes=solve(en,CoursePolicy,{min:14,max:20,target:16});
+  assert.ok(enRes.plans.every(p=>p.items.filter(i=>i.course.category==='大学英语').length<=1));
+  const enClash=solve(en,CoursePolicy,{min:14,max:20,target:16,lock:['E2']});
+  assert.equal(enClash.plans.length,0);
+  assert.match(enClash.issues.join(''),/大学英语超过每学期上限/);
 });
 test('拒绝无效培养方案、错误课号、重复课程、改写官方学分',()=>{
   for(const plan of ['毕业大概139','本学期必修课程：不存在','每学期学分：26–27','本学期未知类别至少1学分'])

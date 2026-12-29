@@ -26,6 +26,7 @@ globalThis.PlanEdit=(()=>{
     const occupied=keep.reduce((bits,x)=>bits|T.termMask(x.section,R.hours),R.activityMask(data.activities));
     const exams=keep.map(x=>R.examRange(x.section.exam)).filter(Boolean);
     const pe=keep.filter(x=>x.course.category==='体育').length;
+    const en=keep.filter(x=>x.course.category==='大学英语').length;
     const categories=new Map(),past=new Map();
     const accumulate=(map,c)=>map.set(c.category,(map.get(c.category)||0)+R.units(c.credits));
     data.completed.forEach(c=>accumulate(past,c));
@@ -60,7 +61,7 @@ globalThis.PlanEdit=(()=>{
       if(base+R.units(c.credits)>max) return '超出学分上限';
       const denied=R.restriction(data,rules,c);
       if(denied) return denied;
-      if(c.category==='大学英语'&&categories.get('大学英语')) return '本学期已有大学英语';
+      if(c.category==='大学英语'&&en>=1) return '本学期已有大学英语';
       if(c.category==='体育'&&pe>=policy.maxPE) return '体育课超限';
       const needs=[...(c.requires||[]),...(rules.prerequisites.get(c.id)||[])];
       if(needs.some(id=>!done.has(id))) return '尚未完成先修课';
