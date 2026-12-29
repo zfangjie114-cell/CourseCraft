@@ -94,21 +94,22 @@ globalThis.ManualUI=(()=>{
       else if(lock.has(course.id)) refs.push([course.id,section.id]);
     }
     const form={...state.form,lock:[...lock],exclude:[...exclude]};
-    try {
-      const same=SavedPlans.restore({...state,form,data:next,plans:[refs],current:0},policy,prefs);
-      change.preferred=same.draft||same.result.plans[0];
-      return '';
-    } catch {
-      const trial=CourseSolver.solve(next,policy,{...getOptions(),lock:[...lock],exclude:[...exclude]});
-      const first=trial.plans[0];
-      if(!first) return '保存后暂无可行课表。'+trial.issues.join(' ')+
-        (course?' 可取消锁定，先作为候选加入。':' 可调整事务时间或课程安排。');
-      const changed=plan.items.filter(x=>!first.items.some(y=>x.course.id===y.course.id&&x.section.id===y.section.id));
-      const added=first.items.filter(y=>!plan.items.some(x=>x.course.id===y.course.id&&x.section.id===y.section.id));
-      const names=items=>items.map(x=>x.course.name+' '+x.section.id+' 班').join('、');
-      return '原课表需要调整。'+(changed.length?'移出或换班：'+names(changed)+'。':'')+
-        (added.length?'选入：'+names(added)+'。':'')+'调整后共 '+first.credits+' 学分。';
+    for(const draft of state.draft?[false,true]:[false]) {
+      try {
+        const same=SavedPlans.restore({...state,draft,form,data:next,plans:[refs],current:0},policy,prefs);
+        change.preferred=same.draft||same.result.plans[0];
+        return '';
+      } catch {}
     }
+    const trial=CourseSolver.solve(next,policy,{...getOptions(),lock:[...lock],exclude:[...exclude]});
+    const first=trial.plans[0];
+    if(!first) return '保存后暂无可行课表。'+trial.issues.join(' ')+
+      (course?' 可取消锁定，先作为候选加入。':' 可调整事务时间或课程安排。');
+    const changed=plan.items.filter(x=>!first.items.some(y=>x.course.id===y.course.id&&x.section.id===y.section.id));
+    const added=first.items.filter(y=>!plan.items.some(x=>x.course.id===y.course.id&&x.section.id===y.section.id));
+    const names=items=>items.map(x=>x.course.name+' '+x.section.id+' 班').join('、');
+    return '原课表需要调整。'+(changed.length?'移出或换班：'+names(changed)+'。':'')+
+      (added.length?'选入：'+names(added)+'。':'')+'调整后共 '+first.credits+' 学分。';
   }
   function open({courseIndex,sectionId,activityIndex,slot,history}={}) {
     const course=data.courses[courseIndex],activity=history?.item||data.activities?.[activityIndex];

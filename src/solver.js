@@ -47,7 +47,8 @@ globalThis.CourseSolver = (() => {
   }
 
   function creditLimits(rules,options={}) {
-    const useSuggestion=options.min==null&&options.max==null&&options.target==null;
+    const overlap=rules.min<=units(suggested.max)&&rules.max>=units(suggested.min);
+    const useSuggestion=overlap&&options.min==null&&options.max==null&&options.target==null;
     const min = units(options.min ?? (useSuggestion?Math.max(rules.min/100,suggested.min):rules.min/100));
     const max = units(options.max ?? (useSuggestion?Math.min(rules.max/100,suggested.max):rules.max/100));
     if (min < rules.min || max > rules.max || min > max)
@@ -144,7 +145,7 @@ globalThis.CourseSolver = (() => {
       plans.sort((a,b)=>a.score-b.score || b.fulfilled-a.fulfilled);
       if (plans.length>3) plans.pop();
     }
-    function visit(i,credit,bits,pe,term) {
+    function visit(i,credit,bits,pe,en,term) {
       if (stats.limited) return;
       if (stats.nodes>=budget) {stats.limited=true; return;}
       stats.nodes++;
@@ -156,8 +157,9 @@ globalThis.CourseSolver = (() => {
       if (i===groups.length) return record(credit,bits);
       const {c,needed,sections,credit:value}=groups[i];
       const nextPE = pe + Number(c.category==='体育');
+      const nextEN = en + Number(c.category==='大学英语');
       if (nextPE>policy.maxPE) stats.pe++;
-      else if (c.category==='大学英语'&&counts.get('大学英语')) stats.english++;
+      else if (nextEN>1) stats.english++;
       else if (credit+value>max) stats.credit++;
       else {
         const prev = counts.get(c.category)||0;
@@ -169,15 +171,15 @@ globalThis.CourseSolver = (() => {
           }
           if (s.exam && chosen.some(x=>clashes(x.exam,s.exam))) {stats.exam++;continue;}
           chosen.push({course:c,...s});
-          visit(optionalEnglish(groups[i])?groups.length:i+1,credit+value,bits|s.bits,nextPE,term|s.term);
+          visit(optionalEnglish(groups[i])?groups.length:i+1,credit+value,bits|s.bits,nextPE,nextEN,term|s.term);
           chosen.pop();
           if (stats.limited) break;
         }
         counts.set(c.category,prev);
       }
-      if (!needed) visit(i+1,credit,bits,pe,term);
+      if (!needed) visit(i+1,credit,bits,pe,en,term);
     }
-    visit(0,0,0n,0,0n);
+    visit(0,0,0n,0,0,0n);
     if (!plans.length && !stats.limited) {
       issues.push('没有同时满足所有条件的组合。请检查必选课程、禁排时段和可用学分。');
       const fixed = groups.filter(g=>g.needed);
@@ -187,6 +189,7 @@ globalThis.CourseSolver = (() => {
       }
       if (stats.pair) issues.push('请核对同修班次，理论课和配套课应一同导入。计算概论（B）和上机需同班号，历史高数 B 和习题课按教师配对。');
       if (fixed.filter(g=>g.c.category==='体育').length>policy.maxPE) issues.push('选定的体育课超过每学期上限。');
+      if (fixed.filter(g=>g.c.category==='大学英语').length>1) issues.push('选定的大学英语超过每学期上限。');
     }
     return result;
   }

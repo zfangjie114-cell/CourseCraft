@@ -178,3 +178,13 @@ test('不接受无效的删除标记或同时固定和删除同一课程的资�
   data.courses[0].fixedSection=data.courses[0].sections[0].id;
   assert.throws(()=>S.solve(data,CoursePolicy),/已删除/);
 });
+
+test('本学期已有零学分大学英语时，空档加课不再提供第二门大学英语',()=>{
+  const d={plan:'本学期必修课程：E1、C1',completed:[],courses:[
+    {id:'E1',name:'英语零学分',category:'大学英语',credits:0,sections:[{id:'1',slots:[[1,1,2]]}]},
+    {id:'E2',name:'英语二学分',category:'大学英语',credits:2,sections:[{id:'1',slots:[[2,1,2]]}]},
+    {id:'C1',name:'主课',category:'通识',credits:14,sections:[{id:'1',slots:[[3,1,2]]}]}]};
+  const opts={min:14,max:20,target:16,currentOnly:true};
+  const plan=S.solve(d,CoursePolicy,opts).plans[0];
+  assert.equal(start(slot(2,1),opts,d,plan).list().length,0);
+});

@@ -56,7 +56,12 @@ function reset() {
   locked.clear();excluded.clear();busy=[];
   for (const k in prefs) $(k).checked=true;
   displayWeek=0;
-  for(const [key,value] of Object.entries(CourseSolver.suggested)) $(key).value=value;
+  let defaults=CourseSolver.suggested;
+  try {
+    const limits=CourseSolver.creditLimits(CourseRules.parse(data,policy));
+    defaults={min:limits.min/100,target:limits.target/100,max:limits.max/100};
+  } catch {}
+  for(const [key,value] of Object.entries(defaults)) $(key).value=value;
   $('currentOnly').checked=$('exact').checked=$('finalTerm').checked=false;
   compute();
 }

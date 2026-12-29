@@ -138,6 +138,8 @@ test('历史课表允许无时段、相同时间交替上课，不允许相同�
   const c=(id,when,weeks)=>course(id,1,'已选',{section:H.timing(when,weeks)});
   assert.equal(H.validate([course('A'),c('B','周日 1–2 节（双周）'),c('C','7:1-2单')]).length,3);
   assert.equal(H.validate([c('B','1:1-2','1-8'),c('C','1:1-2','9-16')]).length,2);
+  assert.equal(H.validate([c('B','周一 1–2 节 08:00–09:50 · 第 6至14 周'),c('C','周一 1–2 节 · 第 15 ~ 16 周')]).length,2);
+  assert.equal(H.timing('周一 1–2 节 · 第 6 周').weeks,'6');
   assert.throws(()=>H.validate([c('B','2:1-2','1-9'),c('C','2:1-2','9-16')]),/冲突/);
 });
 

@@ -7,7 +7,7 @@ function commitPlanEdit(change,action,summary) {
   excluded=change.exclude??excluded;
   closeDialog();
   compute(change.preferred);
-  const section=change.added?.section||change.changes?.[0].to;
+  const section=change.added?.section||change.changes?.[0].to||change.section;
   if(section&&!section.mooc&&displayWeek&&!section.slots.some((_,i)=>Timetable.active(section,i,displayWeek))) {
     const first=Timetable.range(section)[0];
     displayWeek=section.slots.some((_,i)=>Timetable.active(section,i,first))?first:first+1;
@@ -17,9 +17,7 @@ function commitPlanEdit(change,action,summary) {
   undo.className='link';undo.textContent='撤销'+action;
   undo.onclick=()=>{
     ({data,locked,excluded,displayWeek}=before);
-    compute(before.draftPlan);
-    result=before.result;current=before.current;displayWeek=before.displayWeek;
-    renderPlan();renderCatalog();renderDegree();
+    compute(before.draftPlan,before.result?before:null);
   };
   const notice=document.createElement('span');
   notice.textContent=summary;
