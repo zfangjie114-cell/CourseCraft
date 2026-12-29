@@ -99,6 +99,7 @@ test('已修、未满足先修、体育课上限和个人排除',()=>{
     {id:'E2',name:'英语二学分',category:'大学英语',credits:2,sections:[{id:'1',slots:[[2,1,2]]}]},
     {id:'C1',name:'主课',category:'通识',credits:14,sections:[{id:'1',slots:[[3,1,2]]}]}]};
   const enRes=solve(en,CoursePolicy,{min:14,max:20,target:16});
+  assert.ok(enRes.plans.length);
   assert.ok(enRes.plans.every(p=>p.items.filter(i=>i.course.category==='大学英语').length<=1));
   const enClash=solve(en,CoursePolicy,{min:14,max:20,target:16,lock:['E2']});
   assert.equal(enClash.plans.length,0);

@@ -11,6 +11,25 @@ globalThis.SavedPlans=(()=>{
     if(!ok) throw Error(reason);
   };
   const refs=p=>p.items.map(({course,section})=>[course.id,section.id]);
+  // 未生成方案时仍可单独备份候选。无附加约束时沿用旧版课程 JSON。
+  function candidates(data,{lock,exclude,busy}) {
+    if (!lock.length&&!exclude.length&&!busy.length) return data;
+    return {...data,candidateSettings:{lock:[...lock].sort(),exclude:[...exclude].sort(),busy}};
+  }
+  function readCandidates(raw,policy) {
+    check(raw&&typeof raw==='object','请提供课程资料 JSON。');
+    const {candidateSettings:settings={},...data}=raw;
+    R.parse(data,policy);
+    check(settings&&typeof settings==='object'&&!Array.isArray(settings),'候选设置无效。');
+    const {lock=[],exclude=[],busy=[]}=settings;
+    const ids=new Set(data.courses.map(c=>c.id));
+    for(const group of [lock,exclude]) {
+      check(Array.isArray(group)&&group.every(id=>ids.has(id)),'锁定或排除的课程不在候选清单中。');
+    }
+    check(!lock.some(id=>exclude.includes(id)),'同一门课不能同时锁定和排除。');
+    R.mask(busy);
+    return {data,lock,exclude,busy};
+  }
   function capture({data,form,plans,current,draft,week,weekend}) {
     return structuredClone({data,form,plans:draft?[refs(draft)]:plans.map(refs),
       current:draft?0:current,draft:!!draft,week,weekend});
@@ -123,6 +142,6 @@ globalThis.SavedPlans=(()=>{
     check(file?.format===format&&typeof file.name==='string'&&file.state);
     return file;
   }
-  return {capture,options,restore,read,make,save,update,fromFile,key};
+  return {candidates,readCandidates,capture,options,restore,read,make,save,update,fromFile,key};
 })();
 if(typeof module!=='undefined') module.exports=globalThis.SavedPlans;

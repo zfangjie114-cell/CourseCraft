@@ -6,9 +6,23 @@ globalThis.savedUI=(()=>{
   let openRecord=null,signature='',openedFromFile=false;
   const read=()=>Store.read(window.localStorage);
   // 候选、锁定和禁排只在内存里。往期成绩由课表记忆带入，不算本页的修改。
-  let kept='';
-  const work=()=>JSON.stringify([{...data,completed:data.completed.filter(c=>!c.memoryFrom)},[...locked].sort(),[...excluded].sort(),busy]);
-  const keep=()=>{kept=work();};
+  const candidates=()=>Store.candidates(data,getOptions());
+  const work=()=>JSON.stringify({...candidates(),completed:data.completed.filter(c=>!c.memoryFrom)});
+  let kept=work();
+  function warn(e) {e.preventDefault();e.returnValue='';}
+  function watch() {
+    if(kept!==work()) window.addEventListener('beforeunload',warn);
+    else window.removeEventListener('beforeunload',warn);
+  }
+  function keep() {
+    kept=work();
+    window.removeEventListener('beforeunload',warn);
+  }
+  function downloadCandidates(raw=candidates()) {
+    Store.readCandidates(raw,policy);
+    download('CourseCraft.json',formatted(raw),'application/json');
+    if(JSON.stringify(raw)===JSON.stringify(candidates())) keep();
+  }
   function capture() {
     if(!currentPlan()) throw Error('暂无可保存的课表。');
     const form={busy,lock:[...locked],exclude:[...excluded]};
@@ -35,6 +49,7 @@ globalThis.savedUI=(()=>{
     signature=JSON.stringify(record.state);
   }
   function sync() {
+    watch();
     if(!openRecord) {hint('');return;}
     if(!currentPlan()||signature!==JSON.stringify(capture())) {
       hint('课表有修改 · 点击“确定选课”写入所选学期',true);
@@ -61,6 +76,7 @@ globalThis.savedUI=(()=>{
     download('CourseCraft-'+name+'.schedule.json',JSON.stringify(record),'application/json');
   }
   function backup() {
+    if(!currentPlan()) {downloadCandidates();return;}
     const state=capture();
     file(Store.make(state,defaultName(state)));keep();
   }
@@ -153,11 +169,6 @@ globalThis.savedUI=(()=>{
     };
   }
   $('savePlan').onclick=backup;$('savedList').onclick=list;
-  // 学分不足时还不能确定选课或下载备份，刷新会丢掉整学期的候选，离开前先提醒。
-  window.addEventListener('beforeunload',e=>{
-    if(kept===work()) return;
-    e.preventDefault();e.returnValue='';
-  });
   window.addEventListener('storage',e=>{
     if(e.key!==Store.key&&e.key!==null) return;
     refreshCount();
@@ -176,5 +187,5 @@ globalThis.savedUI=(()=>{
     hint('未自动恢复 · '+storageError(e),true);
   }
   keep();
-  return {sync,capture,detach,keep,loadMemory:(record,term)=>restore({state:StudyMemory.stateOf(record),name:term},false,term)};
+  return {sync,capture,detach,keep,candidates,downloadCandidates,loadMemory:(record,term)=>restore({state:StudyMemory.stateOf(record),name:term},false,term)};
 })();

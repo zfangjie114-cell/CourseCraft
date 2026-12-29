@@ -216,6 +216,7 @@ globalThis.memoryUI=(()=>{
   }
   function editor(index) {
     const term=focus,expected=vault,r=expected.records[term],old=r?.rows[index],s=old?.section;
+    let categoryTrack=old?.categoryTrack;
     const cats=[...new Set([...Object.keys(ChemPlan.tracks[data.track]?.needs||{}),
       '体育','大学英语','思政必修','通识','专业基础','专业核心','专业选修','自主选修','待认定',
       ...data.courses.map(c=>c.category),...data.completed.map(c=>c.category)])];
@@ -239,7 +240,7 @@ globalThis.memoryUI=(()=>{
       const section={id:v('Section'),teacher:v('Teacher'),room:v('Room'),...time,exam:v('Exam')};
       if(s&&v('Id')===old.id&&Object.keys(section).every(k=>JSON.stringify(section[k])===JSON.stringify(s[k])))
         section.source=s.source;
-      const row={id:v('Id'),name:v('Name'),credits:v('Credits'),category:v('Category'),status:v('Status'),englishLevel:v('Level'),section};
+      const row={id:v('Id'),name:v('Name'),credits:v('Credits'),category:v('Category'),categoryTrack,status:v('Status'),englishLevel:v('Level'),section};
       const rows=[...(r?.rows||[])];
       rows[index??rows.length]=row;
       save({[term]:H.edit(r,rows)},expected,term,'已保存'+term+'的课程修改。');
@@ -247,6 +248,7 @@ globalThis.memoryUI=(()=>{
     $('pastMode').value=s?.mooc?'mooc':'time';
     $('pastMode').onchange=()=>{for(const k of ['pastSlots','pastWeeks']) $(k).disabled=$('pastMode').value==='mooc';};
     $('pastMode').onchange();
+    $('pastId').oninput=$('pastCategory').oninput=()=>{categoryTrack=undefined;};
     $('pastSearch').oninput=e=>{
       const q=e.target.value.trim().toLowerCase();
       const matches=q?Catalog.records.filter(c=>c.id.includes(q)||c.name.toLowerCase().includes(q)).slice(0,6):[];
@@ -257,6 +259,7 @@ globalThis.memoryUI=(()=>{
         b.onclick=()=>{
           $('pastId').value=c.id;$('pastName').value=c.name;$('pastCredits').value=c.credits;
           $('pastCategory').value=Catalog.category(c,data.track);
+          categoryTrack=data.track;
           $('pastLevel').value=CollegeEnglish.level(c);
           if(old&&c.id!==old.id) {
             for(const k of ['Section','Teacher','Room','Weeks','Slots','Exam']) $('past'+k).value='';

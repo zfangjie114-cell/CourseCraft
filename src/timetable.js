@@ -8,7 +8,7 @@ globalThis.Timetable=(()=>{
   const limit=24;
   function range(s) {
     if (s.weeks==null||s.weeks==='') return [1,limit];
-    const m=String(s.weeks).trim().match(/^(\d{1,2})(?:\s*[-–至]\s*(\d{1,2}))?$/);
+    const m=String(s.weeks).trim().match(/^(\d{1,2})(?:\s*[-–—~至]\s*(\d{1,2}))?$/);
     if(!m || +m[1]<1 || +(m[2]||m[1])>limit || +(m[2]||m[1])<+m[1])
       throw Error('起止周须为 1–24 内的连续周次，例如 6-14。');
     return [+m[1],+(m[2]||m[1])];

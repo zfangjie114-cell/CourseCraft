@@ -185,6 +185,9 @@ test('本学期已有零学分大学英语时，空档加课不再提供第二�
     {id:'E2',name:'英语二学分',category:'大学英语',credits:2,sections:[{id:'1',slots:[[2,1,2]]}]},
     {id:'C1',name:'主课',category:'通识',credits:14,sections:[{id:'1',slots:[[3,1,2]]}]}]};
   const opts={min:14,max:20,target:16,currentOnly:true};
-  const plan=S.solve(d,CoursePolicy,opts).plans[0];
-  assert.equal(start(slot(2,1),opts,d,plan).list().length,0);
+  // 先确保第二门课未选入，再验证空档列表，避免因它本来就在课表里而误通过。
+  const plan=S.solve(d,CoursePolicy,{...opts,exclude:['E2']}).plans[0];
+  assert.ok(byId(plan,'E1')&&!byId(plan,'E2'));
+  assert.equal(find(start(slot(2,1),opts,d,plan),'E2'),undefined);
+  assert.ok(find(start({...slot(2,1),drop:'E1'},opts,d,plan),'E2'));
 });

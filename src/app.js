@@ -52,16 +52,15 @@ function getOptions() {
   return {min:exact?target:$('min').value,max:exact?target:$('max').value,target,lock:[...locked],exclude:[...excluded],
     currentOnly:$('currentOnly').checked,finalTerm:$('finalTerm').checked,busy,weights:Object.fromEntries(Object.entries(prefs).map(([id,n])=>[id,$(id).checked?n:0]))};
 }
-function reset() {
-  locked.clear();excluded.clear();busy=[];
+function setCreditDefaults(rules) {
+  const limits=CourseSolver.creditLimits(rules);
+  for (const key of ['min','target','max']) $(key).value=limits[key]/100;
+}
+function reset({lock=[],exclude=[],busy:blocked=[]}={}) {
+  locked=new Set(lock);excluded=new Set(exclude);busy=blocked;
   for (const k in prefs) $(k).checked=true;
   displayWeek=0;
-  let defaults=CourseSolver.suggested;
-  try {
-    const limits=CourseSolver.creditLimits(CourseRules.parse(data,policy));
-    defaults={min:limits.min/100,target:limits.target/100,max:limits.max/100};
-  } catch {}
-  for(const [key,value] of Object.entries(defaults)) $(key).value=value;
+  setCreditDefaults(CourseRules.parse(data,policy));
   $('currentOnly').checked=$('exact').checked=$('finalTerm').checked=false;
   compute();
 }
@@ -105,10 +104,12 @@ function renderPlan() {
   $('confirmSelection').disabled=!p?.items.length||!!draftPlan;
   globalThis.memoryUI?.sync();
   globalThis.ManualUI?.render(p);
-  $('savePlan').disabled=$('saveImage').disabled=!p;
+  $('saveImage').disabled=!p;
+  $('savePlan').textContent=p?'下载备份':'备份候选';
+  $('savePlan').title=p?'下载完整课表，包括待补选草稿':'下载候选课程、固定事务、锁定、排除和禁排设置';
   if (!p) {
     $('scheduleCard').innerHTML='<div class="empty"><h2 style="justify-content:center">暂无可用课表</h2><p>'+esc($('message').textContent)+'</p>'+
-      (data.courses.length?'<p>此时不能确定选课或下载备份。如需保留候选，可在“数据管理”中下载 JSON。</p>':'')+'<button class="outline" id="fixCourses">检查课程选择</button></div>';
+      '<p>点击“备份候选”下载 JSON，之后可在“数据管理”中导入并继续排课。</p><button class="outline" id="fixCourses">检查课程选择</button></div>';
     if(data.activities?.length) {
       const preview={items:[],activitiesOnly:true};
       $('scheduleCard').insertAdjacentHTML('beforeend',weekControls(preview)+'<div class="scroll">'+grid(preview)+'</div>');
@@ -360,27 +361,30 @@ function formatted(obj) {
 }
 function manage() {
   const body=`<p>可直接编辑下方 JSON，或选取一份本地文件。先下载模板再修改也可以。每个上课时段写成 [星期, 起始节, 结束节]，如 [2,5,8] 表示周二第 5–8 节。</p>
-    <p>应用课程资料会重置偏好并重新排课。“确定选课”将当前方案记入指定学期。历年记录请在“课表记忆”中导入，不用替换当前资料。</p>
+    <p>应用后将恢复文件中的候选、固定事务、锁定、排除和禁排，重置学分与时间偏好并重新排课。历年记录请在“课表记忆”中导入。</p>
     <p><input id="chooseFile" type="file" accept=".json" style="max-width:100%"></p>
     <textarea id="json" rows="14" aria-label="课程数据 JSON" spellcheck="false"></textarea>`;
+  let imported='';
   dialog('编辑或导入课程资料',body,[
     ['大一上示例',()=>{$('json').value=formatted(CourseDemo);}],
     ['大二上示例',()=>{$('json').value=formatted(SophomoreDemo);}],
-    ['下载 JSON',()=>{const d=JSON.parse($('json').value);CourseRules.parse(d,policy);download('CourseCraft.json',formatted(d),'application/json');
-      if(JSON.stringify(d)===JSON.stringify(data)) savedUI.keep();}],
+    ['下载 JSON',()=>savedUI.downloadCandidates(JSON.parse($('json').value))],
     ['应用数据',()=>{
-      const d=JSON.parse($('json').value);
-      CourseRules.parse(d,policy);
-      data=d; sample=[CourseDemo,SophomoreDemo].some(v=>JSON.stringify(d)===JSON.stringify(v));
+      const raw=JSON.parse($('json').value);
+      const next=SavedPlans.readCandidates(raw,policy);
+      savedUI.detach();data=next.data;
+      sample=[CourseDemo,SophomoreDemo].some(v=>JSON.stringify(raw)===JSON.stringify(v));
       $('planInput').value=data.plan;$('localSearch').value='';message('planError');
-      closeDialog();globalThis.memoryUI?.target(StudyMemory.suggest(data));reset();setPage('schedule');
+      const fromFile=imported===$('json').value;
+      closeDialog();memoryUI.target(StudyMemory.suggest(data));reset(next);setPage('schedule');
+      if(fromFile||sample) savedUI.keep();
     },'primary']
   ]);
-  $('json').value=formatted(data);
+  $('json').value=formatted(savedUI.candidates());
   $('chooseFile').onchange=async e=>{
     const file=e.target.files[0];if (!file) return;
     if (file.size>2e6) return message('dialogError','文件需小于 2 MB。');
-    try {$('json').value=formatted(JSON.parse(await file.text()));message('dialogError');}
+    try {imported=formatted(JSON.parse(await file.text()));$('json').value=imported;message('dialogError');}
     catch {message('dialogError','请使用 UTF-8 编码的 JSON 文件。');}
   };
 }
@@ -408,14 +412,21 @@ $('major').onchange=()=>{
     if (row && c.fromCatalog && !c.manualCategory) c.category=Catalog.category(row,next.track);
   }
   // 往期已修课先按新方向归类，否则会被当成类别不符而拒绝切换。
-  next=memoryUI.planningData(next);
-  try {CourseRules.parse(next,policy);data=next;message('planError');compute();}
+  try {
+    next=memoryUI.planningData(next);
+    CourseRules.parse(next,policy);data=next;message('planError');compute();
+  }
   catch(e) {$('major').value=data.track||'';message('planError',e.message);}
 };
 $('applyPlan').onclick=()=>{
   const next={...data,plan:$('planInput').value};
   try {
-    CourseRules.parse(next,policy);data=next;message('planError');
+    const rules=CourseRules.parse(next,policy);
+    // 仅让尚未改过的建议值跟随培养方案，保留用户的精确学分和自定区间。
+    const prev=result?.rules&&CourseSolver.creditLimits(result.rules);
+    if (prev&&!$('exact').checked&&Object.keys(prev).every(k=>$(k).valueAsNumber===prev[k]/100))
+      setCreditDefaults(rules);
+    data=next;message('planError');
     compute();setPage('schedule');
   } catch(e) {message('planError','未应用，仍保留上次成功解析的规则。'+e.message);}
 };

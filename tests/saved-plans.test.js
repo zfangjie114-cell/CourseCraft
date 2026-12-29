@@ -21,6 +21,21 @@ const memory=()=>{
   return {getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
 };
 
+test('学分不足时课程 JSON 也能还原锁定、排除、禁排和固定事务，兼容旧文件',()=>{
+  const data={studyTerm:'大一下',plan:'本学期体育至少 0 学分',completed:[],
+    activities:[{name:'组会',slots:[[5,3,4]]}],courses:CourseDemo.courses.slice(0,2)};
+  const settings={lock:[data.courses[0].id],exclude:[data.courses[1].id],busy:[[3,5,6]]};
+  const raw=JSON.parse(JSON.stringify(Store.candidates(data,settings)));
+  const restored=Store.readCandidates(raw,CoursePolicy);
+  assert.deepEqual(restored,{data:JSON.parse(JSON.stringify(data)),...settings});
+  assert.equal(S.solve(restored.data,CoursePolicy,restored).plans.length,0);
+  assert.deepEqual(Store.readCandidates(data,CoursePolicy),{data,lock:[],exclude:[],busy:[]});
+  assert.equal(Store.candidates(data,form),data);
+  assert.equal(data.candidateSettings,undefined);
+  for(const invalid of [{lock:['未知']},{exclude:'错误'},{busy:[[8,1,2]]},{lock:settings.exclude,exclude:settings.exclude}])
+    assert.throws(()=>Store.readCandidates({...data,candidateSettings:invalid},CoursePolicy));
+});
+
 test('备份往返保留当前方案、方案顺序、周次，恢复后绑定独立的课程对象',()=>{
   const saved=state({current:1,week:12,weekend:true});
   const file=JSON.stringify(Store.make(saved,'我的方案 B'));

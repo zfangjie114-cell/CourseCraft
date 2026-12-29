@@ -200,3 +200,31 @@ test('切换方向后，往期已修课按新方向归类，手动指定的类�
   const manual=history({大二下:taken('化学','专业选修')});
   assert.ok(plan(manual,'化学').completed.every(c=>c.category==='专业选修'));
 });
+
+test('导入时自动认定的类别可随方向变更，显式填写和旧记录不被猜测改写',()=>{
+  const ai='化学（人工智能方向）';
+  const imported=H.parseImport('课号,类别,状态\n04834040,,已通过\n04711036,专业选修,已通过',ai);
+  const vault=history({大二上:imported});
+  const categories=track=>H.totals({track,completed:[]},vault).passed.map(c=>c.category);
+  assert.deepEqual(categories('化学'),['待认定','专业选修']);
+  assert.deepEqual(categories(''),['专业核心','专业选修']);
+  assert.deepEqual(categories(ai),['专业核心','专业核心']);
+  assert.deepEqual(categories('化学'),['待认定','专业选修']);
+  const legacy=structuredClone(vault);
+  delete legacy.records.大二上.rows[0].categoryTrack;
+  assert.equal(H.totals({track:'化学',completed:[]},legacy).passed[0].category,'专业核心');
+});
+
+test('起止周列、时段内周次与课表导出格式共用周次校验',()=>{
+  const T=require('../src/timetable');
+  assert.deepEqual(H.timing('周一第1-2节单周').parity,['单']);
+  for(const sep of ['-','–','—','至','~']) {
+    const weeks='6 '+sep+' 14';
+    const [r]=H.csv('课号,课程,学分,上课时间,起止周\nX,测试,2,周一 1–2 节,'+weeks);
+    assert.deepEqual(T.range(r.section),[6,14]);
+    const parsed=H.timing(T.format(r.section));
+    assert.deepEqual(T.range(parsed),[6,14]);
+    assert.deepEqual(parsed.slots,[[1,1,2]]);
+  }
+  for(const s of ['0–3','16 ~ 14','1—25']) assert.throws(()=>H.timing('1:1-2 · 第 '+s+' 周'),/起止周/);
+});

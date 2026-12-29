@@ -202,11 +202,11 @@ globalThis.catalogUI=(()=>{
     dialog('用 2025 秋季的班次试排',
       '<p>载入 17 门候选课，含普通化学实验、计算概论及上机、四个系列的通识课和体育课。按 2026 化学专业框架演示。考试时间与本学期开课情况未核验。</p>'+
       '<p>载入将替换当前页面的课程、已修信息和选课条件。可先下载现有课程资料。已记入的各学期课表会保留。</p>',
-      [['取消',closeDialog],['下载当前 JSON',()=>download('CourseCraft.json',formatted(data),'application/json')],
+      [['取消',closeDialog],['下载当前 JSON',()=>savedUI.downloadCandidates()],
        ['载入并试排',()=>{
          const next=Catalog.historicalDemo();CourseRules.parse(next,policy);data=next;sample=false;globalThis.memoryUI?.target('大一上');
          $('planInput').value=data.plan;$('localSearch').value='';message('catalogAlert');message('planError');
-         closeDialog();reset();savedUI.keep();setPage('schedule');
+         savedUI.detach();closeDialog();reset();savedUI.keep();setPage('schedule');
        },'primary']]);
   };
   refresh();

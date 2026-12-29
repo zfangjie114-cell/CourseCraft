@@ -34,7 +34,12 @@ globalThis.StudyMemory=(()=>{
     if(s.parity!=null) section.parity=s.parity;
     T.termMask(section,R.hours);
     R.examRange(section.exam);
-    return {id,name,category,credits,status,englishLevel:level,section};
+    const item={id,name,category,credits,status,englishLevel:level,section};
+    // 只有确实按方向表自动填入的类别才携带来源，避免给整份导入记录猜测方向。
+    const origin=C.byId.get(id);
+    if(row.categoryTrack&&origin&&C.trackInfo(origin,row.categoryTrack)?.[0]===category)
+      item.categoryTrack=row.categoryTrack;
+    return item;
   }
   function validate(rows,activities=[]) {
     let used=R.activityMask(activities);
@@ -170,7 +175,7 @@ globalThis.StudyMemory=(()=>{
         const {id,name,credits,englishLevel,status}=row;
         const origin=C.byId.get(id);
         // 类别若来自记录时的方向表，换方向后重新认定。手动指定的类别保留。
-        const byPlan=origin&&data.track&&(C.trackInfo(origin,data.track)||C.trackInfo(origin,recorded)?.[0]===row.category);
+        const byPlan=origin&&data.track&&(C.trackInfo(origin,data.track)||C.trackInfo(origin,row.categoryTrack||recorded)?.[0]===row.category);
         const category=byPlan?C.category(origin,data.track):row.category;
         all.set(id,{id,name,credits,category,englishLevel,status,memoryFrom:term});
       }
@@ -225,9 +230,11 @@ globalThis.StudyMemory=(()=>{
   }
   function timing(value,weeks='') {
     const match=value.match(/(?:·\s*)?第\s*(\d{1,2}(?:\s*[-–—~至]\s*\d{1,2})?)\s*周\s*$/);
-    const text=value.replace(/(?:·\s*)?第\s*\d{1,2}(?:\s*[-–—~至]\s*\d{1,2})?\s*周\s*$/,'')
+    const text=(match?value.slice(0,match.index):value)
       .replace(/\d{1,2}:\d\d\s*[–-]\s*\d{1,2}:\d\d/g,'').trim();
-    return {...(text?T.readSlots(text):{slots:[],parity:[]}),weeks:weeks||match?.[1]?.replace(/\s*[—~]\s*/g,'-')||''};
+    const span=weeks||match?.[1]||'';
+    T.range({weeks:span});
+    return {...(text?T.readSlots(text):{slots:[],parity:[]}),weeks:span};
   }
   function csvRecord(raw,track) {
     const [head,...lines]=delimited(raw);
@@ -250,7 +257,7 @@ globalThis.StudyMemory=(()=>{
           activities.push({name,room:get('教室','地点'),...timing(get('上课节次与周次','上课时间','时段'),get('起止周','周次'))});
           continue;
         }
-        rows.push(normalize({id,name,category,credits:get('学分','credits')||origin?.credits,
+        rows.push(normalize({id,name,category,categoryTrack:cat?undefined:track,credits:get('学分','credits')||origin?.credits,
           status:get('状态','修读状态','status')||'已选',englishLevel:get('英语级别')||cat.match(/·\s*([ABCY]\+?)\s*级/)?.[1],
           section:{id:get('班号','班级'),teacher:get('教师','授课教师'),room:get('教室','地点'),
             exam:exam==='待定'?'':exam,source:get('数据来源'),...timing(get('上课节次与周次','上课时间','时段'),get('起止周','周次'))}}));
