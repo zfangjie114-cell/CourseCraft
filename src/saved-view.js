@@ -5,6 +5,10 @@ globalThis.savedUI=(()=>{
   const limits=['min','target','max'];
   let openRecord=null,signature='',openedFromFile=false;
   const read=()=>Store.read(window.localStorage);
+  // 候选、锁定和禁排只在内存里。往期成绩由课表记忆带入，不算本页的修改。
+  let kept='';
+  const work=()=>JSON.stringify([{...data,completed:data.completed.filter(c=>!c.memoryFrom)},[...locked].sort(),[...excluded].sort(),busy]);
+  const keep=()=>{kept=work();};
   function capture() {
     if(!currentPlan()) throw Error('暂无可保存的课表。');
     const form={busy,lock:[...locked],exclude:[...excluded]};
@@ -49,7 +53,7 @@ globalThis.savedUI=(()=>{
     closeDialog();
     if(term) detach();else mark(record,fromFile);
     globalThis.memoryUI?.target(term||StudyMemory.suggest(data));
-    compute(loaded.draft,loaded);setPage('schedule');
+    compute(loaded.draft,loaded);setPage('schedule');keep();
     hint(term?'已打开'+term+'课表 · 修改后请重新确定选课':'已打开 '+record.name+' · 点击“确定选课”写入所选学期');
   }
   function file(record) {
@@ -58,7 +62,7 @@ globalThis.savedUI=(()=>{
   }
   function backup() {
     const state=capture();
-    file(Store.make(state,defaultName(state)));
+    file(Store.make(state,defaultName(state)));keep();
   }
   function storageError(error) {
     if(error.name==='QuotaExceededError') return '浏览器存储空间不足，请下载备份或删除不需要的旧版本。';
@@ -149,6 +153,11 @@ globalThis.savedUI=(()=>{
     };
   }
   $('savePlan').onclick=backup;$('savedList').onclick=list;
+  // 学分不足时还不能确定选课或下载备份，刷新会丢掉整学期的候选，离开前先提醒。
+  window.addEventListener('beforeunload',e=>{
+    if(kept===work()) return;
+    e.preventDefault();e.returnValue='';
+  });
   window.addEventListener('storage',e=>{
     if(e.key!==Store.key&&e.key!==null) return;
     refreshCount();
@@ -166,5 +175,6 @@ globalThis.savedUI=(()=>{
   } catch(e) {
     hint('未自动恢复 · '+storageError(e),true);
   }
-  return {sync,capture,detach,loadMemory:(record,term)=>restore({state:StudyMemory.stateOf(record),name:term},false,term)};
+  keep();
+  return {sync,capture,detach,keep,loadMemory:(record,term)=>restore({state:StudyMemory.stateOf(record),name:term},false,term)};
 })();

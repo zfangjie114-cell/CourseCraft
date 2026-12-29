@@ -107,7 +107,8 @@ function renderPlan() {
   globalThis.ManualUI?.render(p);
   $('savePlan').disabled=$('saveImage').disabled=!p;
   if (!p) {
-    $('scheduleCard').innerHTML='<div class="empty"><h2 style="justify-content:center">暂无可用课表</h2><p>'+esc($('message').textContent)+'</p><button class="outline" id="fixCourses">检查课程选择</button></div>';
+    $('scheduleCard').innerHTML='<div class="empty"><h2 style="justify-content:center">暂无可用课表</h2><p>'+esc($('message').textContent)+'</p>'+
+      (data.courses.length?'<p>此时不能确定选课或下载备份。如需保留候选，可在“数据管理”中下载 JSON。</p>':'')+'<button class="outline" id="fixCourses">检查课程选择</button></div>';
     if(data.activities?.length) {
       const preview={items:[],activitiesOnly:true};
       $('scheduleCard').insertAdjacentHTML('beforeend',weekControls(preview)+'<div class="scroll">'+grid(preview)+'</div>');
@@ -365,7 +366,8 @@ function manage() {
   dialog('编辑或导入课程资料',body,[
     ['大一上示例',()=>{$('json').value=formatted(CourseDemo);}],
     ['大二上示例',()=>{$('json').value=formatted(SophomoreDemo);}],
-    ['下载 JSON',()=>{const d=JSON.parse($('json').value);CourseRules.parse(d,policy);download('CourseCraft.json',formatted(d),'application/json');}],
+    ['下载 JSON',()=>{const d=JSON.parse($('json').value);CourseRules.parse(d,policy);download('CourseCraft.json',formatted(d),'application/json');
+      if(JSON.stringify(d)===JSON.stringify(data)) savedUI.keep();}],
     ['应用数据',()=>{
       const d=JSON.parse($('json').value);
       CourseRules.parse(d,policy);

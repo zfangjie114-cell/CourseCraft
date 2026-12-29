@@ -65,7 +65,7 @@ globalThis.memoryUI=(()=>{
         const term=$('confirmTerm').value;
         const record=H.capture(state,expected.records[term]?.rows);
         save({[term]:record},expected,term,'',term);
-        savedUI.detach();target(term);
+        savedUI.detach();savedUI.keep();target(term);
         message('saveHint','已记入'+term+' · '+count(record)+'。可在“课表记忆”中修改课程或标记通过。');
       },'primary']]);
     const preview=()=>{
@@ -334,7 +334,7 @@ globalThis.memoryUI=(()=>{
         CourseRules.parse(next,policy);
         savedUI.detach();data=next;sample=false;$('planInput').value=data.plan;
         $('localSearch').value='';message('planError');target(term);
-        closeDialog();reset();setPage('catalog');
+        closeDialog();reset();savedUI.keep();setPage('catalog');
       },'primary']]);
   }
   function init() {
@@ -378,7 +378,7 @@ globalThis.memoryUI=(()=>{
       } else {
         if(r.profile) {
           const next=H.newSemester(last,r.profile,vault);
-          data=next;sample=false;$('planInput').value=next.plan;reset();
+          data=next;sample=false;$('planInput').value=next.plan;reset();savedUI.keep();
         }
         setPage('memory');
       }

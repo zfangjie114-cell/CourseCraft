@@ -206,7 +206,7 @@ globalThis.catalogUI=(()=>{
        ['载入并试排',()=>{
          const next=Catalog.historicalDemo();CourseRules.parse(next,policy);data=next;sample=false;globalThis.memoryUI?.target('大一上');
          $('planInput').value=data.plan;$('localSearch').value='';message('catalogAlert');message('planError');
-         closeDialog();reset();setPage('schedule');
+         closeDialog();reset();savedUI.keep();setPage('schedule');
        },'primary']]);
   };
   refresh();
