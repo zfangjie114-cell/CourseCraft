@@ -400,11 +400,13 @@ $('reset').onclick=()=>{Timetable.unpin(data);for(const c of data.courses) delet
 $('generate').onclick=()=>{compute();$('scheduleCard').scrollIntoView({behavior:'smooth',block:'nearest'});};
 for (const id of ['min','max','target','exact','finalTerm','currentOnly',...Object.keys(prefs)]) $(id).onchange=compute;
 $('major').onchange=()=>{
-  const next=structuredClone(data); next.track=$('major').value;
+  let next=structuredClone(data); next.track=$('major').value;
   for (const c of next.courses) {
     const row=Catalog.byId.get(c.id);
     if (row && c.fromCatalog && !c.manualCategory) c.category=Catalog.category(row,next.track);
   }
+  // 往期已修课先按新方向归类，否则会被当成类别不符而拒绝切换。
+  next=memoryUI.planningData(next);
   try {CourseRules.parse(next,policy);data=next;message('planError');compute();}
   catch(e) {$('major').value=data.track||'';message('planError',e.message);}
 };

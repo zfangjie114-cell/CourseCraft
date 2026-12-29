@@ -157,7 +157,9 @@ globalThis.StudyMemory=(()=>{
     const repeated=new Set();
     for(const term of terms) {
       if(before===term) break;
-      const rows=replace?.term===term?replace.rows:vault.records[term]?.rows;
+      const record=vault.records[term],trial=replace?.term===term;
+      const rows=trial?replace.rows:record?.rows;
+      const recorded=trial?data.track:(record?.workspace?.data??record?.profile)?.track;
       for(const row of rows||[]) {
         if(row.status==='未通过') continue;
         const prev=all.get(row.id);
@@ -167,7 +169,9 @@ globalThis.StudyMemory=(()=>{
         }
         const {id,name,credits,englishLevel,status}=row;
         const origin=C.byId.get(id);
-        const category=origin&&C.trackInfo(origin,data.track)?C.category(origin,data.track):row.category;
+        // 类别若来自记录时的方向表，换方向后重新认定。手动指定的类别保留。
+        const byPlan=origin&&data.track&&(C.trackInfo(origin,data.track)||C.trackInfo(origin,recorded)?.[0]===row.category);
+        const category=byPlan?C.category(origin,data.track):row.category;
         all.set(id,{id,name,credits,category,englishLevel,status,memoryFrom:term});
       }
     }

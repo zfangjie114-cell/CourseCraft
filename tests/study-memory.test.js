@@ -172,3 +172,31 @@ test('并发修改、空间不足及批量写入中途校验出错均保留已�
   assert.throws(()=>H.commit(db,{大一上:a},latest),/读取失败/);
   assert.equal(db.getItem(H.key),'{bad');
 });
+test('切换方向后，往期已修课按新方向归类，手动指定的类别保留',()=>{
+  const R=require('../src/rules'),C=require('../src/catalog');
+  const ai='化学（人工智能方向）',ids=['04834040','04711036'];
+  const taken=(track,category)=>{
+    const rows=ids.map(id=>{
+      const c=C.byId.get(id);
+      return {id,name:c.name,credits:c.credits,category:category||C.category(c,track),status:'已通过'};
+    });
+    return {rows,profile:{track,completed:[]}};
+  };
+  const plan=(vault,track)=>H.planningData({...H.newSemester('大三上',{track:'化学',completed:[]},vault),track},vault);
+  const core=(vault,track)=>{
+    const d=plan(vault,track);
+    return H.progress(d,R.parse(d,CoursePolicy),vault).rows.find(r=>r.label==='专业核心').from;
+  };
+  // 在化学方向修过，转入人工智能方向后计入专业核心，不报类别不符。
+  const before=history({大二下:taken('化学')});
+  assert.deepEqual(before.records.大二下.rows.map(r=>r.category),['待认定','待认定']);
+  assert.equal(core(before,'化学'),0);
+  assert.equal(core(before,ai),6);
+  // 在人工智能方向修过，转回化学后不再计入专业核心。
+  const after=history({大二下:taken(ai)});
+  assert.equal(core(after,ai),6);
+  assert.equal(core(after,'化学'),0);
+  assert.equal(core(after,ai),6);
+  const manual=history({大二下:taken('化学','专业选修')});
+  assert.ok(plan(manual,'化学').completed.every(c=>c.category==='专业选修'));
+});
