@@ -91,6 +91,6 @@ globalThis.Timetable=(()=>{
     if (rest||!slots.length) throw Error('无法识别上课时间“'+value+'”，请核对每个时段。');
     return {slots,parity};
   }
-  return {start,end,days,range,active,termMask,clock,weekLabel,format,history,matchesNotice,compatible,unpin,imported,allowable,status,readSlots};
+  return {start,end,days,limit,range,active,termMask,clock,weekLabel,format,history,matchesNotice,compatible,unpin,imported,allowable,status,readSlots};
 })();
 if(typeof module!=='undefined') module.exports=globalThis.Timetable;

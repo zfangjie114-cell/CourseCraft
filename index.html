@@ -21,12 +21,17 @@
     <div id="scheduleActions">
       <div class="saveTools">
         <button id="savedList" class="link"><i data-icon="folder"></i><span>课表备份</span><b title="旧版存档数" id="savedCount" hidden>0</b></button>
+        <button id="exportCalendar" class="outline" title="导出 iCalendar 文件"><i data-icon="calendar"></i>导出日历</button>
         <button id="export" class="outline" title="导出课表 CSV 文件">导出 CSV</button>
         <button id="saveImage" class="outline" title="将当前教学周的完整课表保存为 PNG"><i data-icon="download"></i>保存图片</button>
         <button id="savePlan" class="outline" title="下载完整课表，包括待补选草稿">下载备份</button>
       </div>
       <div id="saveHint" role="status" hidden></div>
     </div>
+  </div>
+  <div id="workspaceBar">
+    <span id="draftStatus" role="status"></span>
+    <div class="workControls"><button id="undoEdit" title="撤销上一步" disabled>↶ 撤销</button><button id="redoEdit" title="恢复上一步" disabled>↷ 重做</button><button id="editHistory" class="link">编辑历史</button></div>
   </div>
   <div id="message" role="status" hidden></div>
   <section id="schedule" class="layout">
@@ -79,7 +84,7 @@
   </section>
   <section id="catalog" hidden>
     <div class="row flexible library-head">
-      <div class="tabs"><button id="browseAll" class="active">全部课程</button><button id="browseMine">我的候选</button></div>
+      <div class="tabs"><button id="browseAll" class="active">全部课程</button><button id="browseMine">我的候选</button><button id="browseStars">收藏夹</button></div>
       <div class="row flexible"><button id="reviewManager" class="link">测评链接</button>
         <button id="manualCatalog" class="primary" data-open-manual>＋ 手动添加</button>
         <button id="useHistory" class="outline">试排 2025 秋季课表</button></div>
@@ -90,6 +95,7 @@
         <input id="search" type="search" placeholder="搜索课名、课号、院系或教师" aria-label="搜索全部课程">
       </div>
       <p id="sourceNote"></p>
+      <div id="starFilters" hidden><label>收藏分组　<select id="starGroup" aria-label="收藏分组"></select></label><span>跨学期保存在此浏览器。收藏不会加入候选。</span></div>
       <div class="facets">
         <select id="scope" aria-label="课程范围">
           <option value="">全部分类</option><option value="manual">本学期手动添加</option><option value="reviewed">有测评直达链接</option><option value="unlinked">待补测评链接</option>
@@ -171,7 +177,7 @@
     </div>
   </section>
 </main>
-<footer class="wrap">CourseCraft · 本地课程规划工具<span>仅供规划参考，选课资格和开课安排以教务系统为准。</span></footer>
+<footer class="wrap">CourseCraft v1.1.0 · 本地课程规划工具<span>仅供规划参考，选课资格和开课安排以教务系统为准。</span></footer>
 <dialog id="dialog">
   <div class="row"><h2 id="dialogTitle"></h2><button id="close" aria-label="关闭">×</button></div>
   <div id="dialogContent"></div><div id="dialogError" class="warning" role="alert" hidden></div>
@@ -196,11 +202,15 @@
 <script src="src/app.js"></script>
 <script src="src/plan-edit-view.js"></script>
 <script src="src/sections-view.js"></script>
+<script src="src/workspace.js"></script>
 <script src="src/catalog-view.js"></script>
 <script src="src/saved-plans.js"></script>
 <script src="src/saved-view.js"></script>
 <script src="src/manual-view.js"></script>
 <script src="src/memory-view.js"></script>
 <script src="src/plan-image.js"></script>
+<script src="src/workspace-view.js"></script>
+<script src="src/calendar.js"></script>
+<script src="src/calendar-view.js"></script>
 </body>
 </html>

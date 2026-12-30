@@ -5,7 +5,7 @@ globalThis.savedUI=(()=>{
   const limits=['min','target','max'];
   let openRecord=null,signature='',openedFromFile=false;
   const read=()=>Store.read(window.localStorage);
-  // 候选、锁定和禁排只在内存里。往期成绩由课表记忆带入，不算本页的修改。
+  // 自动保存失败时仍提供离开保护。课表记忆带入的往期成绩不算本页修改。
   const candidates=()=>Store.candidates(data,getOptions());
   const work=()=>JSON.stringify({...candidates(),completed:data.completed.filter(c=>!c.memoryFrom)});
   let kept=work();
@@ -21,14 +21,17 @@ globalThis.savedUI=(()=>{
   function downloadCandidates(raw=candidates()) {
     Store.readCandidates(raw,policy);
     download('CourseCraft.json',formatted(raw),'application/json');
-    if(JSON.stringify(raw)===JSON.stringify(candidates())) keep();
+    if(JSON.stringify(raw)===JSON.stringify(candidates())) {keep();globalThis.workspaceUI?.backedUp();}
   }
   function capture() {
     if(!currentPlan()) throw Error('暂无可保存的课表。');
+    return snapshot();
+  }
+  function snapshot() {
     const form={busy,lock:[...locked],exclude:[...excluded]};
     for(const k of limits) form[k]=$(k).value;
     for(const k of controls) form[k]=$(k).checked;
-    return Store.capture({data,form,plans:result.plans,current,draft:draftPlan,week:displayWeek,weekend:showWeekend});
+    return Store.capture({data,form,plans:result?.plans||[],current,draft:draftPlan,week:displayWeek,weekend:showWeekend});
   }
   function label(s) {
     return (s.draft?'待补选草稿':'方案 '+'ABC'[s.current])+' · '+(s.week?'第 '+s.week+' 周':'全学期');
@@ -59,6 +62,10 @@ globalThis.savedUI=(()=>{
     // 验证完成后才切换页面状态。无法读取的文件不覆盖正在编辑的课表。
     const state=record.state;
     const loaded=Store.restore(term?{...state,data:memoryUI.planningData(state.data)}:state,policy,prefs);
+    showState(loaded,term,record,fromFile);
+    hint(term?'已打开'+term+'课表 · 修改后请重新确定选课':'已打开 '+record.name+' · 点击“确定选课”写入所选学期');
+  }
+  function showState(loaded,term,record=null,fromFile=false) {
     const form=loaded.form;
     for(const k of limits) $(k).value=form[k];
     for(const k of controls) $(k).checked=form[k];
@@ -66,10 +73,9 @@ globalThis.savedUI=(()=>{
     busy=form.busy;displayWeek=loaded.week;showWeekend=loaded.weekend;
     $('planInput').value=data.plan;$('localSearch').value='';message('planError');
     closeDialog();
-    if(term) detach();else mark(record,fromFile);
+    if(term||!record) detach();else mark(record,fromFile);
     globalThis.memoryUI?.target(term||StudyMemory.suggest(data));
-    compute(loaded.draft,loaded);setPage('schedule');keep();
-    hint(term?'已打开'+term+'课表 · 修改后请重新确定选课':'已打开 '+record.name+' · 点击“确定选课”写入所选学期');
+    compute(loaded.draft,loaded,record?'打开课表':false);setPage('schedule');keep();
   }
   function file(record) {
     const name=record.name.replace(/[\\/:*?"<>|]/g,'-').slice(0,60);
@@ -78,7 +84,7 @@ globalThis.savedUI=(()=>{
   function backup() {
     if(!currentPlan()) {downloadCandidates();return;}
     const state=capture();
-    file(Store.make(state,defaultName(state)));keep();
+    file(Store.make(state,defaultName(state)));keep();workspaceUI.backedUp();
   }
   function storageError(error) {
     if(error.name==='QuotaExceededError') return '浏览器存储空间不足，请下载备份或删除不需要的旧版本。';
@@ -187,5 +193,5 @@ globalThis.savedUI=(()=>{
     hint('未自动恢复 · '+storageError(e),true);
   }
   keep();
-  return {sync,capture,detach,keep,candidates,downloadCandidates,loadMemory:(record,term)=>restore({state:StudyMemory.stateOf(record),name:term},false,term)};
+  return {sync,capture,snapshot,showState,detach,keep,candidates,downloadCandidates,loadMemory:(record,term)=>restore({state:StudyMemory.stateOf(record),name:term},false,term)};
 })();

@@ -5,7 +5,7 @@ const path = require('node:path');
 const {refresh} = require('./scripts/fetch-rules');
 const host = '127.0.0.1', port = 8765;
 const origin = 'http://' + host + ':' + port;
-const files = ['index.html','style.css','src/timetable.js','src/english.js','src/term-view.js','src/saved-plans.js','src/saved-view.js','src/study-memory.js','src/memory-view.js','src/manual-view.js','src/plan-image.js','src/rules.js','src/solver.js','src/sections.js','src/plan-edit.js','src/plan-edit-view.js','src/app.js','src/sections-view.js','src/reviews.js','src/reviews-view.js','data/reviews.js','data/curriculum.js','data/demo.js','data/catalog.js','src/catalog.js','src/catalog-view.js','data/policy.js'];
+const files = ['src/calendar.js','src/calendar-view.js','src/workspace.js','src/workspace-view.js','index.html','style.css','src/timetable.js','src/english.js','src/term-view.js','src/saved-plans.js','src/saved-view.js','src/study-memory.js','src/memory-view.js','src/manual-view.js','src/plan-image.js','src/rules.js','src/solver.js','src/sections.js','src/plan-edit.js','src/plan-edit-view.js','src/app.js','src/sections-view.js','src/reviews.js','src/reviews-view.js','data/reviews.js','data/curriculum.js','data/demo.js','data/catalog.js','src/catalog.js','src/catalog-view.js','data/policy.js'];
 let pending;
 async function respond(req,res) {
   const send = (code, body, type = 'text/plain') => {

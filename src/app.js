@@ -40,6 +40,7 @@ function setPage(p) {
   for (const key of Object.keys(labels)) $(key).hidden=(key!==p);
   $('pageTitle').textContent=labels[p];
   $('scheduleActions').hidden=p!=='schedule';
+  $('workspaceBar').hidden=p==='memory';
   document.querySelector('.intro .context').hidden=p==='memory';
   document.querySelectorAll('nav button').forEach(el=>el.classList.toggle('active',el.dataset.page===p));
   if (p==='memory') globalThis.memoryUI?.show();
@@ -64,7 +65,7 @@ function reset({lock=[],exclude=[],busy:blocked=[]}={}) {
   $('currentOnly').checked=$('exact').checked=$('finalTerm').checked=false;
   compute();
 }
-function compute(preferred=null,restored=null) {
+function compute(preferred=null,restored=null,edit='') {
   if(!restored&&!preferred?.items&&globalThis.memoryUI) data=memoryUI.planningData(data);
   current=restored?.current??0;
   draftPlan=preferred?.gapsPending?preferred:null;
@@ -97,10 +98,11 @@ function compute(preferred=null,restored=null) {
   renderCatalog();
   renderDegree();
   globalThis.catalogUI?.refresh();
+  if(edit!==false) globalThis.workspaceUI?.record(edit);
 }
 function renderPlan() {
   const p=currentPlan(), stats=result?.stats;
-  $('export').disabled=!p||!!draftPlan;
+  $('exportCalendar').disabled=$('export').disabled=!p||!!draftPlan;
   $('confirmSelection').disabled=!p?.items.length||!!draftPlan;
   globalThis.memoryUI?.sync();
   globalThis.ManualUI?.render(p);
@@ -132,12 +134,12 @@ function renderPlan() {
       const [day,period]=b.dataset.free.split(',').map(Number);
       openCoursePicker({slot:{day,period,week:displayWeek}});
     });
-    document.querySelectorAll('[data-plan]').forEach(b=>b.onclick=()=>{current=Number(b.dataset.plan);renderPlan();renderCatalog();renderDegree();});
+    document.querySelectorAll('[data-plan]').forEach(b=>b.onclick=()=>{current=Number(b.dataset.plan);renderPlan();renderCatalog();renderDegree();workspaceUI.record();});
     document.querySelectorAll('[data-item]').forEach(b=>b.onclick=()=>showItem(p.items[b.dataset.item]));
   }
   if($('viewWeek')) {
-    $('weekend').onchange=()=>{showWeekend=$('weekend').checked;renderPlan();};
-    $('viewWeek').onchange=()=>{displayWeek=+$('viewWeek').value;renderPlan();};
+    $('weekend').onchange=()=>{showWeekend=$('weekend').checked;renderPlan();workspaceUI.view();};
+    $('viewWeek').onchange=()=>{displayWeek=+$('viewWeek').value;renderPlan();workspaceUI.view();};
   }
   globalThis.savedUI?.sync();
   $('details').innerHTML=!stats||draftPlan?'':`<details class="card"><summary>排课分析 · ${stats.feasible.toLocaleString()} 个可行组合${stats.limited?'（未穷尽）':''}</summary>

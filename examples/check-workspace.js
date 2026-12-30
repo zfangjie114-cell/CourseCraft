@@ -1,0 +1,121 @@
+'use strict';
+// v1.1.0 的离线交互测试，使用独立浏览器上下文和模拟校历。
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const {pathToFileURL}=require('node:url');
+const path=require('node:path');
+const fs=require('node:fs/promises');
+
+async function main() {
+  const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL});
+  try {
+    const url=pathToFileURL(path.join(__dirname,'..','index.html')).href;
+    const context=await browser.newContext({offline:true,acceptDownloads:true});
+    const errors=[];
+    async function launch() {
+      const page=await context.newPage();
+      page.setDefaultTimeout(6000);
+      page.on('pageerror',e=>errors.push(e.message));
+      await page.goto(url);
+      return page;
+    }
+    const p=await launch(),other=await launch();
+    const nav=page=>p.click('nav [data-page="'+page+'"]');
+    const action=(name,page=p)=>page.locator('#dialogActions').getByRole('button',{name,exact:true}).click();
+    const read=()=>p.evaluate(()=>localStorage.getItem(Workspace.key));
+    assert.equal(await read(),null);
+    assert.equal(await p.evaluate(()=>localStorage.getItem(Workspace.favoriteKey)),null);
+    await p.click('#early');
+    const draft=await read();
+    assert.ok(draft);
+    await other.locator('#draftStatus.draftWarning').waitFor();
+    await other.click('#late');
+    assert.equal(await read(),draft);
+    await other.click('#editHistory');
+    await action('重新载入草稿',other);
+    assert.equal(await other.isChecked('#early'),false);
+    assert.equal(await other.isChecked('#late'),true);
+    await other.close();
+    await p.click('#late');
+    await p.click('#editHistory');
+    await p.click('[data-step="0"]');
+    assert.equal(await p.isChecked('#early'),true);
+    await p.reload();
+    assert.equal(await p.isChecked('#early'),true);
+    await p.click('#redoEdit');
+    assert.equal(await p.isChecked('#early'),false);
+    await p.click('#weekend');
+    await p.reload();
+    assert.equal(await p.isChecked('#weekend'),true);
+    await p.click('#editHistory');
+    await action('清除本机草稿');
+    await action('确认清除');
+    assert.equal(await read(),null);
+    await p.reload();
+    assert.equal(await p.isChecked('#early'),true);
+    console.log('PASS 首次使用无个人数据，跨标签页写入保护、回到指定步骤、重做和清除');
+
+    await p.click('#exportCalendar');
+    const button=p.locator('#dialogActions').getByRole('button',{name:'下载 .ics'});
+    assert.ok(await button.isDisabled());
+    await p.fill('#firstMonday','2026-09-08');
+    assert.ok(await button.isDisabled());
+    await p.fill('#firstMonday','2026-09-07');
+    await p.fill('#teachingWeeks','25');
+    assert.ok(await button.isDisabled());
+    await p.fill('#teachingWeeks','16');
+    const preview=await p.innerText('#calendarPreview');
+    assert.match(preview,/历史班次/);
+    const count=Number(preview.match(/课程 (\d+) 次/)[1]);
+    assert.ok(count>0);
+    const [event]=await Promise.all([p.waitForEvent('download'),button.click()]);
+    assert.match(event.suggestedFilename(),/大一上\.ics$/);
+    const text=await fs.readFile(await event.path(),'utf8');
+    assert.equal(text.match(/^BEGIN:VEVENT\r$/gm).length,count);
+    assert.equal(text.match(/^END:VEVENT\r$/gm).length,count);
+    assert.match(text,/普通化学/);
+    assert.equal(await read(),null);
+    console.log('PASS 校历输入校验、历史班次提示、下载的 ICS 与预览次数一致');
+
+    await nav('catalog');
+    await p.locator('[data-star]').first().click();
+    await p.click('#browseStars');
+    assert.equal(await p.locator('[data-star]').count(),1);
+    await p.click('[data-group]');
+    await p.fill('#starName','下学期');
+    await action('保存分组');
+    assert.equal(await read(),null);
+    await p.reload();
+    await nav('catalog');
+    await p.click('#browseStars');
+    await p.selectOption('#starGroup','下学期');
+    assert.equal(await p.locator('[data-star]').count(),1);
+    await p.click('#manualCatalog');
+    await p.fill('#manualName','跨学期手工课');
+    await p.selectOption('#manualMode','mooc');
+    await action('加入候选并排课');
+    await nav('catalog');
+    await p.click('#browseAll');
+    await p.fill('#search','跨学期手工课');
+    await p.locator('#matches tr').filter({hasText:'跨学期手工课'}).locator('[data-star]').click();
+    await nav('memory');
+    await p.click('[data-term="大二上"]');
+    await p.click('#startSemester');
+    await action('继续');
+    await p.click('#browseStars');
+    assert.equal(await p.locator('[data-star]').count(),2);
+    await p.click('button[data-reuse].outline');
+    await action('加入本学期候选');
+    assert.equal(await p.locator('[data-reuse]').count(),0);
+    assert.match(await p.innerText('#browseMine'),/1/);
+    await p.selectOption('#starGroup','下学期');
+    await p.click('[data-star]');
+    assert.equal(await p.locator('[data-group]').count(),1);
+    assert.match(await p.innerText('#matches'),/跨学期手工课/);
+    assert.deepEqual(errors,[]);
+    console.log('PASS 收藏、修改分组、刷新筛选、跨学期复用手动慕课和取消收藏');
+  } finally {
+    await browser.close();
+  }
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});

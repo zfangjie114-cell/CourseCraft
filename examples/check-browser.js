@@ -17,7 +17,7 @@ async function main() {
       await page.goto(url);
       return page;
     }
-    const p=await launch();
+    let p=await launch();
     const click=s=>p.locator(s).click();
     const action=text=>p.locator('#dialogActions').getByRole('button',{name:text,exact:true}).click();
     const nav=tab=>click('nav [data-page="'+tab+'"]');
@@ -57,8 +57,9 @@ async function main() {
     await p.locator('[data-item]').filter({hasText:'补充课程'}).first().click();
     await click('#dropCourse');
     await action('确认删除');
-    assert.equal(await dirty(),true);
+    assert.equal(await dirty(),false);
     assert.ok(await p.locator('.pending').isVisible());
+    assert.ok(await p.locator('#exportCalendar').isDisabled());
     await click('#manualAdd');
     await p.fill('#manualName','后半学期课程');
     await p.fill('#manualWeeks','9—16');
@@ -71,6 +72,13 @@ async function main() {
     await click('#switchStatus button');
     assert.equal(await p.locator('#viewWeek').inputValue(),'2');
     assert.ok(await p.locator('.pending').isVisible());
+    await p.reload();
+    assert.ok(await p.locator('.pending').isVisible());
+    await click('#redoEdit');
+    assert.equal(await p.locator('#viewWeek').inputValue(),'9');
+    assert.match(await p.locator('#scheduleCard').innerText(),/后半学期课程/);
+    await click('#undoEdit');
+    assert.equal(await p.locator('#viewWeek').inputValue(),'2');
     await download('#savePlan');
     assert.equal(await dirty(),false);
     console.log('PASS 删除、手动补齐草稿、跳转到有效周、撤销与备份');
@@ -84,7 +92,7 @@ async function main() {
     await p.fill('#manualName','低于下限的候选');
     await p.locator('#manualMode').selectOption('mooc');
     await action('加入候选并排课');
-    assert.equal(await dirty(),true);
+    assert.equal(await dirty(),false);
     await click('#switchStatus button');
     assert.equal(await dirty(),false);
     await click('#manualAdd');
@@ -94,18 +102,15 @@ async function main() {
     await click('#setBusy');
     await click('[data-key="2,5"]');
     await action('应用并排课');
-    assert.equal(await dirty(),true);
+    assert.equal(await dirty(),false);
     await click('#manage');
     await action('大二上示例');
     await Promise.all([p.waitForEvent('download'),action('下载 JSON')]);
     await click('#close');
-    assert.equal(await dirty(),true);
-    const pop=p.waitForEvent('dialog');
-    const reload=p.reload({timeout:5000}).catch(()=>null);
-    const dialog=await pop;
-    assert.equal(dialog.type(),'beforeunload');
-    await dialog.dismiss();
-    await reload;
+    assert.equal(await dirty(),false);
+    await p.reload();
+    assert.match(await p.locator('#draftStatus').innerText(),/已恢复/);
+    assert.equal(await p.locator('#busyCount').innerText(),'1 节');
     assert.equal(await p.locator('#savePlan').innerText(),'备份候选');
     const file=await download('#savePlan');
     assert.equal(await dirty(),false);
@@ -119,7 +124,7 @@ async function main() {
     assert.equal(await p.locator('#studyTerm').inputValue(),'大二上');
     assert.match(await p.locator('#choices').innerText(),/锁定 1 门/);
     assert.equal(await p.locator('#busyCount').innerText(),'1 节');
-    console.log('PASS 空学期、撤销、真实刷新拦截及无解时备份和还原');
+    console.log('PASS 空学期、撤销、无解时自动保存和文件备份还原');
 
     await nav('memory');
     await click('[data-term="大一上"]');
@@ -138,12 +143,15 @@ async function main() {
     console.log('PASS 只改历史不误报，转入转出重新核验专业核心学分');
 
     await p.reload();
+    await click('#manage');
+    await action('大一上示例');
+    await action('应用数据');
     await click('#setBusy');
     await click('[data-key="7,12"]');
     await action('应用并排课');
-    assert.equal(await dirty(),true);
+    assert.equal(await dirty(),false);
     await download('#export');
-    assert.equal(await dirty(),true);
+    assert.equal(await dirty(),false);
     await p.locator('#studyTerm').selectOption('大一下');
     await click('#confirmSelection');
     await action('确认记入');
@@ -151,8 +159,40 @@ async function main() {
     await p.reload();
     assert.equal(await dirty(),false);
     assert.match(await p.locator('#memoryState').innerText(),/已记入/);
+    assert.ok(await p.locator('#undoEdit').isDisabled());
+    assert.equal(await p.evaluate(()=>localStorage.getItem(Workspace.key)),null);
+    console.log('PASS 确认选课后清除工作区，重载恢复已确认课表');
+
+    p=await launch();
+    await p.evaluate(()=>{
+      const save=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(key,value) {
+        if(key===Workspace.key) throw new DOMException('模拟存储空间不足','QuotaExceededError');
+        return save.call(this,key,value);
+      };
+    });
+    await click('#setBusy');
+    await click('[data-key="7,12"]');
+    await action('应用并排课');
+    assert.match(await p.locator('#draftStatus').innerText(),/保存失败/);
+    assert.equal(await dirty(),true);
+    await download('#export');
+    assert.equal(await dirty(),true);
+    await click('#manage');
+    await action('大二上示例');
+    await Promise.all([p.waitForEvent('download'),action('下载 JSON')]);
+    await click('#close');
+    assert.equal(await dirty(),true);
+    const pop=p.waitForEvent('dialog');
+    const reload=p.reload({timeout:5000}).catch(()=>null);
+    const dialog=await pop;
+    assert.equal(dialog.type(),'beforeunload');
+    await dialog.dismiss();
+    await reload;
+    await download('#savePlan');
+    assert.equal(await dirty(),false);
     assert.deepEqual(errors,[]);
-    console.log('PASS 导出 CSV 不取消保护，确认选课与重新加载后无提醒');
+    console.log('PASS 存储失败时真实刷新拦截，CSV 与其他示例不会解除离开保护，备份后可离开');
   } finally {
     await browser.close();
   }

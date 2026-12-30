@@ -1,7 +1,45 @@
 'use strict';
 globalThis.catalogUI=(()=>{
   const size=20;
-  let pageIndex=0, matches=[];
+  let pageIndex=0, matches=[],starred=false,stars=[],starError='';
+  const favorite=id=>stars.find(f=>f.id===id);
+  function loadStars() {
+    try {stars=Workspace.favorites(localStorage);starError='';}
+    catch {starError='无法读取收藏夹，请检查本地存储。';}
+  }
+  loadStars();
+  window.addEventListener('storage',e=>{
+    if(e.key===Workspace.favoriteKey||e.key===null) {loadStars();refresh();}
+  });
+  function saveStar(c,group) {
+    try {
+      stars=Workspace.favorite(localStorage,c,group);starError='';
+      closeDialog();refresh();
+      message('catalogAlert',c.name+(group===null?' · 已取消收藏':' · 已收藏至「'+(group||'未分组')+'」'));
+    } catch(e) {message($('dialog').open?'dialogError':'catalogAlert','收藏未保存，请检查存储空间或分组名称。');}
+  }
+  function starButtons(c,i) {
+    const item=favorite(c.id),label=(item?'取消收藏':'收藏')+c.name;
+    return '<button class="starToggle" data-star="'+i+'" aria-label="'+esc(label)+'" title="'+esc(label)+'" aria-pressed="'+!!item+'">'+(item?'★':'☆')+'</button>'+
+      (starred&&item?'<button data-group="'+i+'" class="starFolder" title="更改收藏分组">'+esc(item.group)+' ✎</button>':'');
+  }
+  function editGroup(c) {
+    dialog('收藏分组 · '+c.name,'<label class="savedName">分组名称<input id="starName" maxlength="24" list="starGroups" placeholder="例如 下学期、感兴趣的通识课"></label>'+
+      '<datalist id="starGroups">'+[...new Set(stars.map(f=>f.group))].map(g=>'<option value="'+esc(g)+'"></option>').join('')+'</datalist>',
+      [['取消',closeDialog],['保存分组',()=>saveStar(c,$('starName').value.trim()),'primary']]);
+    $('starName').value=favorite(c.id).group;
+    $('starName').select();
+  }
+  function reuse(c) {
+    const listing=c.sections.map(s=>'<p>'+esc(s.id+' 班 · '+when(s))+'</p>').join('');
+    dialog(c.name,'<p>手动收藏 · '+esc(c.credits)+' 学分。加入前请核对本学期班次、考试与教室。</p>'+listing,
+      [['取消',closeDialog],['加入本学期候选',()=>{
+        if(existing(c)||data.completed.some(x=>x.id===c.id)) throw Error('该课已修或已在候选中，请核对。');
+        const next={...data,courses:[...data.courses,structuredClone(c)]};
+        CourseRules.parse(next,policy);data=next;closeDialog();compute();
+        message('catalogAlert',c.name+' · 已加入本学期候选');
+      },'primary']]);
+  }
   const number=n=>n.toLocaleString('en-US');
   const existing=c=>data.courses.find(x=>x.id===c.id || Catalog.norm(c.name)===Catalog.norm(x.name));
   const allowed=(c,s)=>Timetable.allowable(data,c,{source:Timetable.history,slots:s[3].map(x=>x.slice(0,3)),parity:s[3].map(x=>x[3])});
@@ -22,11 +60,15 @@ globalThis.catalogUI=(()=>{
     if (c.plan) return tag('其他','其他方向');
     return tag(c.kind,c.kind||'待确认');
   }
-  function switchPane(mine) {
-    message('catalogAlert');
+  function switchPane(mine,onlyStars=false) {
+    starred=onlyStars;
+    pageIndex=0;
+    $('browseStars').classList.toggle('active',starred);
+    $('starFilters').hidden=!starred;
+    message('catalogAlert',starError);
     $('discovery').hidden=mine;
     $('myBasket').hidden=!mine;
-    $('browseAll').classList.toggle('active',!mine);
+    $('browseAll').classList.toggle('active',!mine&&!starred);
     $('browseMine').classList.toggle('active',mine);
     if (mine) { $('localSearch').value=''; renderCatalog(); }
     refresh();
@@ -38,11 +80,19 @@ globalThis.catalogUI=(()=>{
     const added=data.courses.filter(c=>c.manual&&!Catalog.byId.has(c.id)).length;
     $('browseAll').textContent='全部课程 '+number(Catalog.records.length+added);
     $('browseMine').textContent='我的候选 '+data.courses.length;
+    $('browseStars').textContent='收藏夹 '+stars.length;
     if (page!=='catalog'||$('discovery').hidden) return;
     $('sourceNote').textContent='当前方向 · '+(data.track||'自定义')+'　｜　2026 化院培养方案、通识目录及 '+number(Catalog.sectionsCount)+' 条历史教学班记录。试排使用 2025 秋季时段，请查证本学期开课情况。';
+    if(starred) {
+      const group=$('starGroup').value;
+      const groups=[...new Set(stars.map(f=>f.group))];
+      $('starGroup').replaceChildren(new Option('全部分组',''),...groups.map(g=>new Option(g,g)));
+      if(groups.includes(group)) $('starGroup').value=group;
+    }
     const filters=selected();
     const local=new Map(),ids=new Set();
-    for(const c of data.courses) {
+    const extras=starred?stars.filter(f=>f.manual&&!data.courses.some(c=>c.id===f.id)).map(f=>f.manual):[];
+    for(const c of [...data.courses,...extras]) {
       const rows=Catalog.manualSections(c,filters);
       if(!rows.length) continue;
       local.set(c,rows);ids.add(c.id);
@@ -50,8 +100,13 @@ globalThis.catalogUI=(()=>{
     matches=[...local.keys(),...Catalog.filter(filters).filter(c=>!ids.has(c.id))];
     if(filters.scope==='reviewed') matches=matches.filter(c=>CourseReviews.lookup(c));
     if(filters.scope==='unlinked') matches=matches.filter(c=>!CourseReviews.lookup(c));
+    if(starred) {
+      const group=$('starGroup').value;
+      const ids=new Set(stars.filter(f=>!group||f.group===group).map(f=>f.id));
+      matches=matches.filter(c=>ids.has(c.id));
+    }
     renderEnglishNote(filters);
-    $('catalogCount').textContent='课程目录 · '+number(matches.length)+' 门';
+    $('catalogCount').textContent=(starred?'我的收藏':'课程目录')+' · '+number(matches.length)+' 门';
     const count=Math.ceil(matches.length/size);
     pageIndex=Math.max(0,Math.min(count-1,pageIndex));
     const start=size*pageIndex;
@@ -59,17 +114,19 @@ globalThis.catalogUI=(()=>{
     $('pageNo').textContent=(count?pageIndex+1:0)+' / '+count;
     $('prev').disabled=pageIndex===0;
     $('next').disabled=pageIndex+1>=count;
-    $('matches').innerHTML=matches.slice(start,start+size).map(c=>{
+    $('matches').innerHTML=matches.slice(start,start+size).map((c,i)=>{
+      const star=starButtons(c,start+i);
       if(local.has(c)) {
         const rows=local.get(c),index=data.courses.indexOf(c);
-        const label=c.removed?'已从课表删除':currentPlan()?.items.some(x=>x.course.id===c.id)?'已选':'候选中';
+        const label=index<0?'已收藏':c.removed?'已从课表删除':currentPlan()?.items.some(x=>x.course.id===c.id)?'已选':'候选中';
         const section=rows[0];
         const desc=[section.id+' 班',section.teacher,when(section)].filter(Boolean).join(' · ');
-        return '<tr><td><button class="link titleLink" data-local-course="'+index+'">'+esc(c.name)+'</button>'+
+        const attr=index<0?'data-reuse="'+(start+i)+'"':'data-local-course="'+index+'"';
+        return '<tr><td>'+star+'<button class="link titleLink" '+attr+'>'+esc(c.name)+'</button>'+
           '<small>'+esc(c.id)+' · '+label+'</small>'+ReviewUI.anchor(c,true)+'</td>'+
           '<td>'+esc(Catalog.byId.get(c.id)?.unit||'—')+'</td><td>'+tag(c.category,CollegeEnglish.label(c))+'</td>'+
-          '<td><b>'+esc(c.credits)+'</b></td><td>本学期录入 · '+rows.length+' 班<small>'+esc(desc)+'</small></td>'+
-          '<td><button class="outline" data-local-course="'+index+'">'+(c.manual?'修改课程':'查看候选')+'</button></td></tr>';
+          '<td><b>'+esc(c.credits)+'</b></td><td>'+(index<0?'收藏班次':'本学期录入')+' · '+rows.length+' 班<small>'+esc(desc)+'</small></td>'+
+          '<td><button class="outline" '+attr+'>'+(index<0?'查看并加入':c.manual?'修改课程':'查看候选')+'</button></td></tr>';
       }
       const plan=Catalog.trackInfo(c,data.track);
       const rows=Catalog.matchingSections(c,filters);
@@ -82,12 +139,19 @@ globalThis.catalogUI=(()=>{
       const done=data.completed.some(d=>d.id===c.id);
       const candidate=existing(c);
       const state=done?'已修':candidate?.id===c.id?'候选中':candidate?'同名候选':'';
-      return `<tr><td><button class="link titleLink" data-details="${c.id}">${esc(c.name)}</button>
+      return `<tr><td>${star}<button class="link titleLink" data-details="${c.id}">${esc(c.name)}</button>
         <small>${c.id==='NEW-CHEMBIO-LAB'?'新开课 · 课号待定':esc(c.id)} ${state?' · '+state:''}</small>${ReviewUI.anchor(c,true)}</td>
         <td>${esc(exam?.[5]||c.unit)}</td><td>${info(c)}</td><td><b>${c.credits}</b></td>
         <td>${hint}<small>${esc(detail)}</small></td>
         <td><button class="outline" data-details="${c.id}">${state?'查看详情':exam?'查看班次':'查看课程'}</button></td></tr>`;
     }).join('')||'<tr><td colspan="6" class="empty">没有找到匹配课程，试试减少筛选条件或输入部分课名。</td></tr>';
+    if(starred&&!stars.length) $('matches').innerHTML='<tr><td colspan="6" class="empty">还没有收藏。点击“全部课程”中课程名称旁的 ☆ 即可收藏。</td></tr>';
+    $('matches').querySelectorAll('[data-star]').forEach(b=>b.onclick=()=>{
+      const c=matches[+b.dataset.star];
+      saveStar(c,favorite(c.id)?null:'未分组');
+    });
+    $('matches').querySelectorAll('[data-group]').forEach(b=>b.onclick=()=>editGroup(matches[+b.dataset.group]));
+    $('matches').querySelectorAll('[data-reuse]').forEach(b=>b.onclick=()=>reuse(matches[+b.dataset.reuse]));
     $('matches').querySelectorAll('[data-local-course]').forEach(b=>b.onclick=()=>{
       const index=+b.dataset.localCourse,c=data.courses[index];
       if(c.manual) ManualUI.open({courseIndex:index,sectionId:local.get(c)[0].id});
@@ -100,13 +164,18 @@ globalThis.catalogUI=(()=>{
   for (const id of ['scope','unitFilter','creditFilter','dayFilter','onlyTimed']) $(id).onchange=rerun;
   $('resetSearch').onclick=()=>{
     for (const key of ['search','scope','unitFilter','creditFilter','dayFilter']) $(key).value='';
-    $('onlyTimed').checked=false;rerun();
+    $('starGroup').value='';$('onlyTimed').checked=false;rerun();
   };
   $('discoverText').textContent='从 '+number(Catalog.records.length)+' 门课中添加';
   $('discoverCourses').onclick=()=>{setPage('catalog');$('search').focus({preventScroll:true});};
   $('reviewManager').onclick=()=>ReviewUI.manage();
   $('browseAll').onclick=()=>switchPane(false);
   $('browseMine').onclick=()=>switchPane(true);
+  $('browseStars').onclick=()=>{
+    for(const key of ['search','scope','unitFilter','creditFilter','dayFilter','starGroup']) $(key).value='';
+    $('onlyTimed').checked=false;switchPane(false,true);
+  };
+  $('starGroup').onchange=rerun;
   for (const id of ['prev','next']) $(id).onclick=()=>{
     pageIndex+=id==='prev'?-1:1;refresh();$('discovery').scrollIntoView({block:'start'});
   };

@@ -1,24 +1,20 @@
 'use strict';
 // 换班、改选、删除、加课共用同一条提交与撤销路径。
 function commitPlanEdit(change,action,summary) {
-  const before={data,result,current,displayWeek,draftPlan,locked,excluded};
   data=change.next;
   locked=change.lock??locked;
   excluded=change.exclude??excluded;
   closeDialog();
-  compute(change.preferred);
+  compute(change.preferred,null,summary);
   const section=change.added?.section||change.changes?.[0].to||change.section;
   if(section&&!section.mooc&&displayWeek&&!section.slots.some((_,i)=>Timetable.active(section,i,displayWeek))) {
     const first=Timetable.range(section)[0];
     displayWeek=section.slots.some((_,i)=>Timetable.active(section,i,first))?first:first+1;
-    renderPlan();
+    renderPlan();workspaceUI.view();
   }
   const bar=$('switchStatus'),undo=document.createElement('button');
   undo.className='link';undo.textContent='撤销'+action;
-  undo.onclick=()=>{
-    ({data,locked,excluded,displayWeek}=before);
-    compute(before.draftPlan,before.result?before:null);
-  };
+  undo.onclick=()=>workspaceUI.undo();
   const notice=document.createElement('span');
   notice.textContent=summary;
   bar.replaceChildren(notice,undo);bar.hidden=false;

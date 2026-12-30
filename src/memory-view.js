@@ -35,7 +35,8 @@ globalThis.memoryUI=(()=>{
         try {rebuilt=SavedPlans.restore({...state,data:next,plans:[state.plans[state.current]],current:0},policy,prefs);}
         catch {note+=' 往期成绩有变化，已重新排课。';}
       }
-      data=next;compute(null,rebuilt);
+      data=next;compute(null,rebuilt,false);
+      globalThis.workspaceUI?.refreshPast();
     } else {
       if(next!==data) note+=' 重新生成方案时会更新往期成绩。';
       sync();renderDegree();
@@ -65,7 +66,7 @@ globalThis.memoryUI=(()=>{
         const term=$('confirmTerm').value;
         const record=H.capture(state,expected.records[term]?.rows);
         save({[term]:record},expected,term,'',term);
-        savedUI.detach();savedUI.keep();target(term);
+        savedUI.detach();savedUI.keep();target(term);workspaceUI.confirmed();
         message('saveHint','已记入'+term+' · '+count(record)+'。可在“课表记忆”中修改课程或标记通过。');
       },'primary']]);
     const preview=()=>{
@@ -343,7 +344,7 @@ globalThis.memoryUI=(()=>{
   function init() {
     read();
     $('studyTerm').innerHTML=options(H.terms,focus);
-    $('studyTerm').onchange=e=>{target(e.target.value);message('saveHint');renderDegree();};
+    $('studyTerm').onchange=e=>{target(e.target.value);message('saveHint');renderDegree();workspaceUI.record('更改记入学期');};
     $('memoryState').onclick=()=>{focus=$('studyTerm').value;week=0;setPage('memory');};
     $('confirmSelection').onclick=confirmSelection;
     $('termTiles').onclick=e=>{

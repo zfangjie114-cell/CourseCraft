@@ -464,3 +464,39 @@ footer.wrap{color:var(--sub);font-size:12px;padding:28px 0}
   #manualStrip{padding:8px 12px}
   .manualLine>b{width:100%}
 }
+
+/* 草稿状态与历史 */
+#workspaceBar,.workControls,.historyStep,#starFilters,.calendarFields{display:flex;align-items:center;gap:12px}
+#workspaceBar{justify-content:space-between;flex-wrap:wrap;margin:-6px 0 16px;color:var(--sub);font-size:12px}
+#draftStatus{display:inline-flex;align-items:center;gap:7px}
+#draftStatus:before{content:"";height:7px;width:7px;border-radius:50%;background:#43977d;flex-shrink:0}
+#draftStatus.draftWarning{color:#a14c15}
+#draftStatus.draftWarning:before{background:#c97624}
+.workControls{gap:0;background:white;border:1px solid #dbe4df;border-radius:9px;overflow:hidden}
+.workControls button{padding:6px 12px;color:var(--green);font-size:13px}
+.workControls button+button{border-left:1px solid var(--rule)}
+.workControls button:enabled:hover,.historyStep:enabled:hover{background:#edf6f2}
+.workControls button:focus-visible{outline-offset:-3px}
+.historyList{max-height:48vh;overflow-y:auto;margin-top:12px}
+.historyStep{justify-content:space-between;padding:11px 14px;text-align:left;width:100%;border-bottom:1px solid var(--rule)}
+.historyStep span{overflow-wrap:anywhere}
+.historyStep small{display:block;color:var(--sub);font-weight:400}
+.historyStep strong{white-space:nowrap;color:var(--green);font-size:12px}
+.historyStep[aria-current]{background:#e6f3ed;opacity:1;border-radius:9px}
+#starFilters{margin:12px 0;flex-wrap:wrap;font-size:13px;color:var(--sub)}
+#starGroup{padding:6px 10px;max-width:225px}
+.starToggle{display:inline-flex;vertical-align:middle;line-height:1;width:29px;min-height:32px;font-size:20px;color:#667775;border-radius:7px}
+.starToggle[aria-pressed=true]{color:#ae6a00}
+.starToggle:hover,.starFolder{background:#fdf1d7;color:#875000}
+.starFolder{padding:2px 6px;border-radius:5px;margin-right:6px;font-size:11px;overflow-wrap:anywhere}
+.calendarFields{margin:18px 0;flex-wrap:wrap}
+.calendarFields label{display:grid;gap:6px;flex:1;min-width:130px;font-size:13px;font-weight:600}
+.calendarFields input{width:100%;min-width:0}
+@media(max-width:970px){.intro{flex-wrap:wrap}.library-head .tabs{flex-wrap:wrap}}
+@media(max-width:560px){
+  #workspaceBar{gap:8px;margin:0 0 12px}
+  .workControls{width:100%}.workControls button{flex:1;min-height:36px;white-space:nowrap}
+  .saveTools{justify-content:flex-start}.saveTools button{flex:1 0 auto}
+  .library-head .tabs{width:100%}.library-head .tabs button{padding:7px 5px;flex:auto;font-size:12px}
+  .calendarFields{align-items:stretch;flex-direction:column}
+}
